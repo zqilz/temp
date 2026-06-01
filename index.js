@@ -685,6 +685,15 @@ function showErrorNotification(error, response) {
     }
 }
 
+// Show toast notification for each retry attempt
+function showRetryNotification(reason, attempt, maxAttempts) {
+    if (typeof toastr !== 'undefined') {
+        /** @type {any} */ (toastr).warning(`Retrying request (${attempt}/${maxAttempts}): ${reason}`, 'Fetch Retry');
+    } else {
+        console.log(`[Fetch Retry Notification Fallback] Retrying (${attempt}/${maxAttempts}): ${reason}`);
+    }
+}
+
 async function isResponseInvalid(response, url = '') {
     if (fetchRetrySettings.debugMode) {
         console.log('[Fetch Retry Debug] Checking response validity for URL:', url);
@@ -1014,6 +1023,9 @@ if (!(/** @type {any} */ (window))._fetchRetryPatched) {
                     if (invalid && attempt < fetchRetrySettings.maxRetries) {
                         console.warn(`[Fetch Retry] Response is invalid (${reason}), retrying... attempt ${attempt + 1}/${fetchRetrySettings.maxRetries + 1}`);
                         
+                        // Send retry notification to the user interface
+                        showRetryNotification(`Invalid response (${reason})`, attempt + 1, fetchRetrySettings.maxRetries + 1);
+
                         // When retrying for content reasons, set the flag for the next attempt
                         if (reason === 'prohibited_content' || reason === 'google_ai_empty') {
                             isContentFilterRetry = true;
@@ -1095,6 +1107,11 @@ if (!(/** @type {any} */ (window))._fetchRetryPatched) {
                 if (attempt >= fetchRetrySettings.maxRetries) {
                     console.error('[Fetch Retry] Max retries reached for current error. Breaking retry loop.');
                     break;
+                }
+
+                // Send retry notification to the user interface
+                if (shouldRetry) {
+                    showRetryNotification(retryReason || err.message || 'Unknown network error', attempt + 1, fetchRetrySettings.maxRetries + 1);
                 }
                 
                 // Determine delay for retry
